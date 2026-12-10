@@ -1,5 +1,4 @@
 
-import React from "react";
 import { MoreHorizontal } from "lucide-react";
 import "../styles/RecentStudents.css";
 
