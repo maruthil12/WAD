@@ -1,122 +1,112 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useCallback, useEffect, useState } from 'react';
+import { getSessions, createSession, updateSession, deleteSession } from './services/api';
+import Navbar from './components/Navbar';
+import ItemForm from './components/ItemForm';
+import ItemList from './components/ItemList';
+import './App.css';
 
-function App() {
-  const [count, setCount] = useState(0)
+export default function App() {
+  const [sessions, setSessions] = useState([]);
+  const [search, setSearch] = useState('');
+  const [paymentFilter, setPaymentFilter] = useState('All');
+  const [lessonFilter, setLessonFilter] = useState('All');
+  const [loading, setLoading] = useState(true);
+
+  const fetchSessions = useCallback(() => (
+    getSessions(search, paymentFilter, lessonFilter)
+  ), [search, paymentFilter, lessonFilter]);
+
+  const loadSessions = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await fetchSessions();
+      setSessions(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  }, [fetchSessions]);
+
+  useEffect(() => {
+    let active = true;
+    fetchSessions()
+      .then((data) => {
+        if (active) setSessions(Array.isArray(data) ? data : []);
+      })
+      .catch((err) => {
+        console.error(err);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [fetchSessions]);
+
+  const handleAddSession = async (formData) => {
+    await createSession(formData);
+    loadSessions();
+  };
+
+  const handleToggleLesson = async (session) => {
+    const nextStatus = session.lesson_status === 'Completed' ? 'Scheduled' : 'Completed';
+    await updateSession(session.id, { lesson_status: nextStatus });
+    loadSessions();
+  };
+
+  const handleTogglePayment = async (session) => {
+    const nextPayment = session.payment_status === 'Paid' ? 'Pending' : 'Paid';
+    await updateSession(session.id, { payment_status: nextPayment });
+    loadSessions();
+  };
+
+  const handleDeleteSession = async (id) => {
+    await deleteSession(id);
+    loadSessions();
+  };
+
+  // Summary metrics for Navbar / Dashboard cards
+  const totalBookings = sessions.length;
+  const completedCount = sessions.filter((s) => s.lesson_status === 'Completed').length;
+  const totalRevenue = sessions
+    .filter((s) => s.payment_status === 'Paid')
+    .reduce((sum, s) => sum + Number(s.fee_amount || 0), 0);
+  const pendingAmount = sessions
+    .filter((s) => s.payment_status === 'Pending')
+    .reduce((sum, s) => sum + Number(s.fee_amount || 0), 0);
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <div className="app-wrapper">
+      <Navbar
+        totalBookings={totalBookings}
+        completedCount={completedCount}
+        totalRevenue={totalRevenue}
+        pendingAmount={pendingAmount}
+      />
 
-      <div className="ticks"></div>
+      <main className="dashboard-grid">
+        <section className="form-section">
+          <ItemForm onSubmit={handleAddSession} />
+        </section>
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+        <section className="list-section">
+          <ItemList
+            sessions={sessions}
+            loading={loading}
+            search={search}
+            onSearchChange={setSearch}
+            paymentFilter={paymentFilter}
+            onPaymentFilterChange={setPaymentFilter}
+            lessonFilter={lessonFilter}
+            onLessonFilterChange={setLessonFilter}
+            onToggleLesson={handleToggleLesson}
+            onTogglePayment={handleTogglePayment}
+            onDelete={handleDeleteSession}
+          />
+        </section>
+      </main>
+    </div>
+  );
 }
-
-export default App
